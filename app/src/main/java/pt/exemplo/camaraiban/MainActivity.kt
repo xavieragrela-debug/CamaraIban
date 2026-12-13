@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.*
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
@@ -13,12 +14,14 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.Toast
 import kotlin.math.abs
+import kotlin.math.hypot
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlin.random.Random
@@ -90,7 +93,8 @@ class Sobreposicao(context: Context) : View(context) {
 class MainActivity : ComponentActivity() {
     private lateinit var preview: PreviewView
     private lateinit var overlay: Sobreposicao
-    private val ibans = mutableMapOf<Int, String>()
+    private class Rosto(var id: Int?, var caixa: Rect, val iban: String, var vistoEm: Long)
+    private val memoria = mutableListOf<Rosto>()
 
     private val detector by lazy {
         FaceDetection.getClient(
@@ -131,15 +135,44 @@ class MainActivity : ComponentActivity() {
             mainExecutor,
             MlKitAnalyzer(listOf(detector), CameraController.COORDINATE_SYSTEM_VIEW_REFERENCED, mainExecutor) { r ->
                 val caras = r.getValue(detector) ?: emptyList()
-                // Cada cara mantém o mesmo IBAN enquanto estiver visível.
-                ibans.keys.retainAll(caras.mapNotNull { it.trackingId }.toSet())
-                overlay.pessoas = caras.map {
-                    it.boundingBox to ibans.getOrPut(it.trackingId ?: -1) { ibanFicticio() }
-                }
+                overlay.pessoas = atribuirIbans(caras)
             }
         )
         camara.bindToLifecycle(this)
         preview.controller = camara
+    }
+
+    /** Mantém o IBAN de cada rosto, mesmo que o detetor o perca por instantes. */
+    private fun atribuirIbans(caras: List<Face>): List<Pair<Rect, String>> {
+        val agora = SystemClock.elapsedRealtime()
+        memoria.removeAll { agora - it.vistoEm > 3000 }
+
+        val livres = memoria.toMutableList()
+        val atribuidos = arrayOfNulls<Rosto>(caras.size)
+
+        // 1.º: rostos que o detetor continua a seguir.
+        caras.forEachIndexed { i, cara ->
+            val r = livres.firstOrNull { cara.trackingId != null && it.id == cara.trackingId }
+            if (r != null) { atribuidos[i] = r; livres.remove(r) }
+        }
+        // 2.º: rosto que reapareceu perto do sítio onde foi visto.
+        caras.forEachIndexed { i, cara ->
+            if (atribuidos[i] != null) return@forEachIndexed
+            val c = cara.boundingBox
+            fun distancia(r: Rosto) =
+                hypot((r.caixa.centerX() - c.centerX()).toFloat(), (r.caixa.centerY() - c.centerY()).toFloat())
+            val r = livres.filter { distancia(it) < c.width() }.minByOrNull { distancia(it) }
+            if (r != null) { atribuidos[i] = r; livres.remove(r) }
+        }
+
+        return caras.mapIndexed { i, cara ->
+            val r = atribuidos[i]
+                ?: Rosto(cara.trackingId, cara.boundingBox, ibanFicticio(), agora).also { memoria.add(it) }
+            r.id = cara.trackingId
+            r.caixa = cara.boundingBox
+            r.vistoEm = agora
+            cara.boundingBox to r.iban
+        }
     }
 
     private fun fotografar() {
