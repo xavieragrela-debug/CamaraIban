@@ -55,7 +55,7 @@ class Sobreposicao(context: Context) : View(context) {
                 .coerceIn(0f, maxOf(0f, width - largura))
             val y = maxOf(40 * dp, caixa.top - 10 * dp)
             canvas.drawRect(x - 4 * dp, y - 30 * dp, x + largura + 4 * dp, y + 6 * dp, fundo)
-            canvas.drawText("IBAN FICTÍCIO", x, y - 16 * dp, texto)
+            canvas.drawText("IBAN", x, y - 16 * dp, texto)
             canvas.drawText(iban, x, y, texto)
         }
     }
