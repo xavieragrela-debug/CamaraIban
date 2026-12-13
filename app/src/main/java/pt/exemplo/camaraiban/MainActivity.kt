@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.Toast
+import kotlin.math.abs
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.mlkit.vision.MlKitAnalyzer
@@ -48,15 +49,40 @@ class Sobreposicao(context: Context) : View(context) {
     private val fundo = Paint().apply { color = Color.argb(180, 0, 0, 0) }
 
     override fun onDraw(canvas: Canvas) {
-        for ((caixa, iban) in pessoas) {
-            canvas.drawRect(caixa, moldura)
-            val largura = texto.measureText(iban)
-            val x = (caixa.exactCenterX() - largura / 2)
+        for ((caixa, _) in pessoas) canvas.drawRect(caixa, moldura)
+
+        val margem = 4 * dp
+        val altura = 36 * dp
+        val minTopo = 32 * dp
+        val maxTopo = maxOf(minTopo, height - 110 * dp - altura) // deixa o botão livre
+        val ocupadas = mutableListOf<RectF>()
+
+        for ((caixa, iban) in pessoas.sortedWith(compareBy({ it.first.top }, { it.first.left }))) {
+            val largura = texto.measureText(iban) + 2 * margem
+            val esquerda = (caixa.exactCenterX() - largura / 2)
                 .coerceIn(0f, maxOf(0f, width - largura))
-            val y = maxOf(40 * dp, caixa.top - 10 * dp)
-            canvas.drawRect(x - 4 * dp, y - 30 * dp, x + largura + 4 * dp, y + 6 * dp, fundo)
-            canvas.drawText("IBAN", x, y - 16 * dp, texto)
-            canvas.drawText(iban, x, y, texto)
+            val ideal = (caixa.top - altura - margem).coerceIn(minTopo, maxTopo)
+
+            fun etiqueta(topo: Float) = RectF(esquerda, topo, esquerda + largura, topo + altura)
+
+            // Posições possíveis: a ideal, ou encostada acima/abaixo de outra etiqueta.
+            val candidatos = listOf(ideal, minTopo, maxTopo) +
+                ocupadas.flatMap { listOf(it.top - altura - margem, it.bottom + margem) }
+            val topo = candidatos
+                .filter { t -> t in minTopo..maxTopo && ocupadas.none { RectF.intersects(it, etiqueta(t)) } }
+                .minByOrNull { abs(it - ideal) } ?: ideal
+
+            val r = etiqueta(topo)
+            ocupadas.add(r)
+
+            // Se a etiqueta se afastou da cara, uma linha mostra a quem pertence.
+            if (abs(topo - ideal) > margem) {
+                val yEtiqueta = if (r.centerY() < caixa.top) r.bottom else r.top
+                canvas.drawLine(r.centerX(), yEtiqueta, caixa.exactCenterX(), caixa.top.toFloat(), moldura)
+            }
+            canvas.drawRect(r, fundo)
+            canvas.drawText("IBAN", esquerda + margem, topo + 15 * dp, texto)
+            canvas.drawText(iban, esquerda + margem, topo + 30 * dp, texto)
         }
     }
 }
