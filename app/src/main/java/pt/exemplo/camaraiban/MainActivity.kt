@@ -22,10 +22,12 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlin.random.Random
 
-/** IBAN de formato português com banco 9999: é inventado, não serve para pagamentos. */
+/** IBAN português aleatório, com dígitos de controlo válidos. Não corresponde a um titular conhecido. */
 fun ibanFicticio(): String {
-    val conta = (1..11).joinToString("") { Random.nextInt(10).toString() }
-    val base = "99990000$conta"
+    // CGD, Millennium bcp, Santander, BPI, Novo Banco
+    val banco = listOf("0035", "0033", "0018", "0010", "0007").random()
+    val balcaoConta = (1..15).joinToString("") { Random.nextInt(10).toString() }
+    val base = banco + balcaoConta
     var resto = 0
     for (c in "${base}00") resto = (resto * 10 + (c - '0')) % 97
     val controlo = (98 - resto).toString().padStart(2, '0')
