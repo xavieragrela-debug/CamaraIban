@@ -49,6 +49,9 @@ class Sobreposicao(context: Context) : View(context) {
     private val texto = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.GREEN; textSize = 13 * dp; typeface = Typeface.MONOSPACE
     }
+    private val nota = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.LTGRAY; textSize = 11 * dp
+    }
     private val fundo = Paint().apply { color = Color.argb(180, 0, 0, 0) }
 
     override fun onDraw(canvas: Canvas) {
@@ -62,8 +65,8 @@ class Sobreposicao(context: Context) : View(context) {
 
         for ((caixa, iban) in pessoas.sortedWith(compareBy({ it.first.top }, { it.first.left }))) {
             // Número ao calhas, fixo para cada IBAN: não analisa o rosto.
-            val plano = "Plano Casa: ${Math.floorMod(iban.hashCode(), 101)}% (ao calhas)"
-            val largura = maxOf(texto.measureText(iban), texto.measureText(plano)) + 2 * margem
+            val plano = "Plano Casa: ${Math.floorMod(iban.hashCode(), 101)}% "
+            val largura = maxOf(texto.measureText(iban), texto.measureText(plano) + margem + nota.measureText("demo")) + 2 * margem
             val esquerda = (caixa.exactCenterX() - largura / 2)
                 .coerceIn(0f, maxOf(0f, width - largura))
             val ideal = (caixa.top - altura - margem).coerceIn(minTopo, maxTopo)
@@ -89,6 +92,7 @@ class Sobreposicao(context: Context) : View(context) {
             canvas.drawText("IBAN", esquerda + margem, topo + 15 * dp, texto)
             canvas.drawText(iban, esquerda + margem, topo + 30 * dp, texto)
             canvas.drawText(plano, esquerda + margem, topo + 45 * dp, texto)
+            canvas.drawText("demo", esquerda + 2 * margem + texto.measureText(plano), topo + 45 * dp, nota)
         }
     }
 }
