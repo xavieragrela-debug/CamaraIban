@@ -55,13 +55,15 @@ class Sobreposicao(context: Context) : View(context) {
         for ((caixa, _) in pessoas) canvas.drawRect(caixa, moldura)
 
         val margem = 4 * dp
-        val altura = 36 * dp
+        val altura = 51 * dp
         val minTopo = 32 * dp
         val maxTopo = maxOf(minTopo, height - 110 * dp - altura) // deixa o botão livre
         val ocupadas = mutableListOf<RectF>()
 
         for ((caixa, iban) in pessoas.sortedWith(compareBy({ it.first.top }, { it.first.left }))) {
-            val largura = texto.measureText(iban) + 2 * margem
+            // Número ao calhas, fixo para cada IBAN: não analisa o rosto.
+            val plano = "Plano Casa: ${Math.floorMod(iban.hashCode(), 101)}% (ao calhas)"
+            val largura = maxOf(texto.measureText(iban), texto.measureText(plano)) + 2 * margem
             val esquerda = (caixa.exactCenterX() - largura / 2)
                 .coerceIn(0f, maxOf(0f, width - largura))
             val ideal = (caixa.top - altura - margem).coerceIn(minTopo, maxTopo)
@@ -86,6 +88,7 @@ class Sobreposicao(context: Context) : View(context) {
             canvas.drawRect(r, fundo)
             canvas.drawText("IBAN", esquerda + margem, topo + 15 * dp, texto)
             canvas.drawText(iban, esquerda + margem, topo + 30 * dp, texto)
+            canvas.drawText(plano, esquerda + margem, topo + 45 * dp, texto)
         }
     }
 }
